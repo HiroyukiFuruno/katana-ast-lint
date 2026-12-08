@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise classifier entry point against real Git histories."""
 
+import os
 import pathlib
 import subprocess
 import sys
@@ -83,6 +84,25 @@ class ScopeTest(unittest.TestCase):
         head = self.commit()
         self.assertEqual("full", self.gate("pushed", input=f"refs/heads/master {head} refs/heads/master {self.base}\n"))
         self.assertEqual("full", self.gate("ci", self.base, head, "docs"))
+
+    def test_hook_clears_repo_local_env(self):
+        hook_dir = self.path/"scripts"/"hooks"
+        hook_dir.mkdir(parents=True)
+        for name in ("docs-gate.py", "docs-gate-hook.sh"):
+            (hook_dir/name).write_bytes(GATE.with_name(name).read_bytes())
+        fake = self.path/"bin"
+        fake.mkdir()
+        just = fake/"just"
+        just.write_text("#!/bin/bash\n[[ -z ${GIT_DIR+x} && -z ${GIT_WORK_TREE+x} ]]\n")
+        just.chmod(0o755)
+        env = os.environ.copy()
+        env.update(GIT_DIR=str(self.path/".git"), GIT_WORK_TREE=str(self.path),
+                   PATH=str(fake)+os.pathsep+env["PATH"])
+        proc = subprocess.run(
+            ["bash", str(hook_dir/"docs-gate-hook.sh"), "pushed"],
+            cwd=self.path, env=env, input="", text=True, capture_output=True,
+        )
+        self.assertEqual(0, proc.returncode, proc.stderr)
 
     def test_non_head_rejected(self):
         self.docs()

@@ -12,6 +12,13 @@ case "$1" in
   pushed)
     scope="$(python3 scripts/hooks/docs-gate.py pushed)"
     if [[ "$scope" == docs ]]; then exit 0; fi
+    # Git exports repository-local variables to hooks; full quality tests may
+    # create their own fixture repositories. Never let those subprocesses
+    # accidentally inherit this worktree's Git directory/index/config.
+    local_git_env="$(git rev-parse --local-env-vars)"
+    while IFS= read -r name; do
+      [[ -z "$name" ]] || unset "$name"
+    done <<< "$local_git_env"
     just JOBS=2 check
     ;;
   *) exit 2 ;;
