@@ -67,14 +67,9 @@ impl LinterParserOps {
             return false;
         }
 
-        if trimmed
+        trimmed
             .chars()
             .all(|c| !c.is_alphabetic() || Self::is_emoji_or_symbol(c))
-        {
-            return true;
-        }
-
-        false
     }
 
     pub fn is_emoji_or_symbol(c: char) -> bool {

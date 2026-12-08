@@ -13,13 +13,7 @@ mod unix {
 
     #[cfg(target_os = "linux")]
     fn get_kal_path() -> String {
-        let mut path = std::env::current_exe().expect("current executable path must be available");
-        path.pop();
-        path.pop();
-        path.join("kal")
-            .to_str()
-            .expect("kal path must be UTF-8")
-            .to_string()
+        env!("CARGO_BIN_EXE_kal").to_string()
     }
 
     #[test]
