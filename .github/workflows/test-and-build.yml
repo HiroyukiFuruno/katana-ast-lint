@@ -5,19 +5,6 @@ on:
     branches: [master]
   push:
     branches: [master]
-    paths:
-      - "**.rs"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - ".github/workflows/**"
-      - "Justfile"
-      - "just/**"
-      - "scripts/**"
-      - "tests/**"
-      - ".clippy.toml"
-      - "rustfmt.toml"
-      - "kal.json"
-      - "lefthook.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,14 +19,6 @@ env:
 
 jobs:
   test:
-    if: >
-      !(
-        github.event.head_commit.committer.username == 'web-flow' &&
-        (
-          startsWith(github.event.head_commit.message, 'Merge pull request ') ||
-          contains(github.event.head_commit.message, '(#')
-        )
-      )
     name: Test and Build
     strategy:
       matrix:
@@ -48,46 +27,76 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Verify README scope contract
+        shell: bash
+        run: python3 scripts/hooks/test-docs-gate.py -q
+
+      - name: Classify and validate README scope
+        id: scope
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CHANGE_REF: ${{ github.head_ref || github.ref }}
+        run: |
+          scope=full
+          trusted_script="$(mktemp)"
+          trap 'rm -f "$trusted_script"' EXIT
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40,64}$ ]] && git show "$BASE_SHA:scripts/hooks/docs-gate.py" > "$trusted_script" 2>/dev/null; then
+            scope="$(python3 "$trusted_script" ci "$BASE_SHA" "$HEAD_SHA" "$CHANGE_REF")"
+          fi
+          echo "kind=$scope" >> "$GITHUB_OUTPUT"
 
       - name: Install Node.js for OpenSpec
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '26'
           package-manager-cache: false
 
       - name: Install Rust toolchain
+        if: steps.scope.outputs.kind != 'docs'
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
           toolchain: stable
           components: clippy, rustfmt
 
       - name: Cache Rust build outputs
+        if: steps.scope.outputs.kind != 'docs'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         continue-on-error: true
         with:
           shared-key: ci-${{ matrix.os }}-stable-default
 
       - name: Install just
+        if: steps.scope.outputs.kind != 'docs'
         uses: taiki-e/install-action@c509219cf42fba86913069efd0ade2458c59337b # v2.90.1
         with:
           tool: just
 
       - name: Check types
+        if: steps.scope.outputs.kind != 'docs'
         run: cargo check --workspace --locked
 
       - name: Check formatting
+        if: steps.scope.outputs.kind != 'docs'
         run: just fmt-check
 
       - name: Run Clippy
+        if: steps.scope.outputs.kind != 'docs'
         run: just lint
 
       - name: Run AST lint
+        if: steps.scope.outputs.kind != 'docs'
         run: just ast-lint
 
       - name: Run tests
+        if: steps.scope.outputs.kind != 'docs'
         run: just test
 
       - name: Validate OpenSpec
-        if: matrix.os == 'ubuntu-latest'
+        if: steps.scope.outputs.kind != 'docs' && (matrix.os == 'ubuntu-latest')
         run: just openspec-check

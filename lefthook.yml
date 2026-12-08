@@ -5,15 +5,15 @@ output:
 pre-commit:
   parallel: false
   commands:
-    formatting:
-      glob: "*.rs"
-      run: just fmt
+    staged-scope:
+      run: bash scripts/hooks/docs-gate-hook.sh staged
 
 pre-push:
+  parallel: false
   commands:
-    check-strict:
-      run: just JOBS=2 check
-      glob: "*.{rs,toml,lock}"
+    pushed-scope:
+      use_stdin: true
+      run: bash scripts/hooks/docs-gate-hook.sh pushed
     dependency-and-issue-contract:
       run: scripts/hooks/validate-issue-and-dependency-contract.sh
       glob: "*.{rs,toml,md,lock}"
