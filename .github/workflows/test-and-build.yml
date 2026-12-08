@@ -48,6 +48,7 @@ jobs:
           if [[ "$BASE_SHA" =~ ^[0-9a-f]{40,64}$ ]] && git show "$BASE_SHA:scripts/hooks/docs-gate.py" > "$trusted_script" 2>/dev/null; then
             scope="$(python3 "$trusted_script" ci "$BASE_SHA" "$HEAD_SHA" "$CHANGE_REF")"
           fi
+          scope="${scope%$'\r'}"
           echo "kind=$scope" >> "$GITHUB_OUTPUT"
 
       - name: Install Node.js for OpenSpec
