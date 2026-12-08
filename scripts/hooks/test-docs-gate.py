@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise classifier entry point against real Git histories."""
 
+import os
 import pathlib
 import subprocess
 import sys
@@ -98,8 +99,12 @@ class ScopeTest(unittest.TestCase):
             b"echo isolated\n"
         )
         just.chmod(0o755)
+        # Windows also ships an unrelated WSL bash stub in System32.
+        bash = "bash"
+        if sys.platform == "win32":
+            bash = str(pathlib.Path(os.environ["ProgramFiles"])/"Git"/"bin"/"bash.exe")
         proc = subprocess.run(
-            ["bash", "-c", 'export GIT_DIR=.git GIT_WORK_TREE=. PATH="$PWD/bin:$PATH"; '
+            [bash, "-c", 'export GIT_DIR=.git GIT_WORK_TREE=. PATH="$PWD/bin:$PATH"; '
              'bash scripts/hooks/docs-gate-hook.sh pushed'],
             cwd=self.path, input="", text=True, capture_output=True,
         )
