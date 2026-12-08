@@ -7,10 +7,7 @@ use tempfile::tempdir;
 static CWD_MUTEX: Mutex<()> = Mutex::new(());
 
 fn get_kal_path() -> String {
-    let mut path = std::env::current_exe().unwrap();
-    path.pop(); // deps
-    path.pop(); // debug
-    path.join("kal").to_str().unwrap().to_string()
+    env!("CARGO_BIN_EXE_kal").to_string()
 }
 
 fn write_minimal_workspace(dir: &std::path::Path, name: &str, lib_rs: &str) {
