@@ -13,7 +13,7 @@ case "$1" in
   pushed)
     scope="$(python3 scripts/hooks/docs-gate.py pushed)"
     scope="${scope%$'\r'}"
-    if [[ "$scope" == docs ]]; then exit 0; fi
+    if [[ "$scope" == docs || "$scope" == noop ]]; then exit 0; fi
     # Git exports repository-local variables to hooks; full quality tests may
     # create their own fixture repositories. Never let those subprocesses
     # accidentally inherit this worktree's Git directory/index/config.

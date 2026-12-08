@@ -55,6 +55,9 @@ def readme(rev):
 def validate(diff_args, rev):
     subprocess.run(["git", "diff", "--check", *diff_args], check=True)
     text = readme(rev)
+    # Match the public documentation AST guard's Unicode ranges.
+    if re.search(r"[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff]", text):
+        raise ValueError("Public README must be written in English")
     if "\x00" in text or not text.strip() or re.search(r"^(<<<<<<<|=======\s*$|>>>>>>>)", text, re.M):
         raise ValueError("README contains conflict markers, NUL or empty content")
     fence = None
@@ -139,10 +142,31 @@ def main():
         lines = sys.stdin.read()
         try:
             head = git("rev-parse", "HEAD").decode().strip()
+            updates = 0
+            deletions = 0
             for row in lines.splitlines():
                 fields = row.split()
-                if len(fields) != 4 or fields[1] != head:
+                if len(fields) != 4:
+                    raise ValueError("Invalid pre-push ref update")
+                local_ref, local_oid, remote_ref, remote_oid = fields
+                if not all(OID.fullmatch(oid) for oid in (local_oid, remote_oid)):
+                    raise ValueError("Invalid pre-push object ID")
+                if local_ref == "(delete)" and ZERO.fullmatch(local_oid):
+                    if not remote_ref.startswith(("refs/heads/", "refs/tags/")) or ZERO.fullmatch(remote_oid):
+                        raise ValueError("Invalid remote ref deletion")
+                    deletions += 1
+                    continue
+                updates += 1
+                target = local_oid
+                if local_ref.startswith("refs/tags/") and remote_ref.startswith("refs/tags/"):
+                    # Signed annotated tags use a tag object OID, not the
+                    # commit OID. The peeled commit still must equal HEAD.
+                    target = git("rev-parse", f"{local_oid}^{{commit}}").decode().strip()
+                if target != head:
                     raise ValueError("Push one checked-out commit at a time")
+            if deletions and not updates:
+                print("noop")
+                return 0
             if git("status", "--porcelain", "--untracked-files=no").strip():
                 raise ValueError("Commit tracked working-tree changes before pushing")
         except (ValueError, OSError, subprocess.CalledProcessError) as exc:

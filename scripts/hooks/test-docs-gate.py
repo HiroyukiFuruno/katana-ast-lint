@@ -19,6 +19,8 @@ class ScopeTest(unittest.TestCase):
         self.git("init", "-q", "-b", "master")
         self.git("config", "user.name", "Test")
         self.git("config", "user.email", "test@example.com")
+        self.git("config", "commit.gpgsign", "false")
+        self.git("config", "tag.gpgsign", "false")
         (self.path/"README.md").write_text("# Test\n")
         (self.path/"LICENSE").write_text("MIT\n")
         (self.path/"code.rs").write_text("fn main() {}\n")
@@ -110,6 +112,23 @@ class ScopeTest(unittest.TestCase):
         )
         self.assertEqual(0, proc.returncode, proc.stdout + proc.stderr)
         self.assertIn("isolated", proc.stdout)
+
+    def test_english_guard(self):
+        (self.path/"README.md").write_text("# Test\n日本語の説明\n", encoding="utf-8")
+        self.git("add", "README.md")
+        self.gate("staged", expected=1)
+
+    def test_remote_deletion_and_annotated_tag(self):
+        self.git("tag", "-a", "v1", "-m", "test annotated tag")
+        oid = self.git("rev-parse", "refs/tags/v1").strip()
+        zero = "0"*40
+        self.assertEqual("full", self.gate("pushed", input=f"refs/tags/v1 {oid} refs/tags/v1 {zero}\n"))
+        self.assertEqual("noop", self.gate("pushed", input=f"(delete) {zero} refs/heads/old {self.base}\n"))
+        self.docs()
+        head = self.commit()
+        self.gate("pushed", input=f"refs/tags/v1 {oid} refs/tags/v1 {zero}\n", expected=1)
+        mixed = f"(delete) {zero} refs/heads/old {self.base}\nrefs/heads/master {head} refs/heads/master {self.base}\n"
+        self.assertEqual("full", self.gate("pushed", input=mixed))
 
     def test_non_head_rejected(self):
         self.docs()

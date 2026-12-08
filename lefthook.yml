@@ -11,7 +11,7 @@ pre-commit:
 pre-push:
   parallel: false
   commands:
-    pushed-scope:
+    check-strict:
       use_stdin: true
       run: bash scripts/hooks/docs-gate-hook.sh pushed
     dependency-and-issue-contract:
