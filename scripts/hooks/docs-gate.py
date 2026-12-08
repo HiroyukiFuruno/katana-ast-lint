@@ -30,6 +30,20 @@ def changed(diff_args):
     return True
 
 
+def range_docs(base, head):
+    # Every newly introduced commit must itself modify README only.  Net
+    # diff alone could hide a code change followed by a revert.
+    git("merge-base", "--is-ancestor", base, head)
+    commits = git("rev-list", "--reverse", f"{base}..{head}").decode().splitlines()
+    if not commits or not changed([base, head]):
+        return False
+    for commit in commits:
+        parents = git("rev-list", "--parents", "-n", "1", commit).decode().split()
+        if len(parents) < 2 or not changed([parents[1], commit]):
+            return False
+    return True
+
+
 def release_ref(ref):
     return ref.startswith(("refs/heads/release/", "release/", "refs/tags/"))
 
@@ -93,7 +107,7 @@ def scope(mode, args):
         base, head, ref = args
         if release_ref(ref) or not all(OID.fullmatch(x) and not ZERO.fullmatch(x) for x in (base, head)):
             return None
-        if changed([base, head]):
+        if range_docs(base, head):
             return [([base, head], head)]
     elif mode == "pushed":
         refs = sys.stdin.read().splitlines()
@@ -109,16 +123,7 @@ def scope(mode, args):
                 return None
             if not all(OID.fullmatch(x) and not ZERO.fullmatch(x) for x in (local_sha, remote_sha)):
                 return None
-            git("merge-base", "--is-ancestor", remote_sha, local_sha)
-            # Check each commit in the pushed ref update, not only net diff.
-            commits = git("rev-list", "--reverse", f"{remote_sha}..{local_sha}").decode().splitlines()
-            if not commits:
-                return None
-            for commit in commits:
-                parents = git("rev-list", "--parents", "-n", "1", commit).decode().split()
-                if len(parents) != 2 or not changed([parents[1], commit]):
-                    return None
-            if not changed([remote_sha, local_sha]):
+            if not range_docs(remote_sha, local_sha):
                 return None
             result.append(([remote_sha, local_sha], local_sha))
         return result

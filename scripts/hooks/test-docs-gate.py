@@ -82,6 +82,12 @@ class ScopeTest(unittest.TestCase):
         self.docs()
         head = self.commit()
         self.assertEqual("full", self.gate("pushed", input=f"refs/heads/master {head} refs/heads/master {self.base}\n"))
+        self.assertEqual("full", self.gate("ci", self.base, head, "docs"))
+
+    def test_non_head_rejected(self):
+        self.docs()
+        head = self.commit()
+        self.gate("pushed", input=f"refs/heads/old {self.base} refs/heads/old {head}\n", expected=1)
 
 
 if __name__ == "__main__":
