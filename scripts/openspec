@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-readonly OPENSPEC_NPX_PACKAGE="${KAL_OPENSPEC_NPX_PACKAGE:-@fission-ai/openspec@1.16.0}"
+readonly OPENSPEC_NPX_PACKAGE="${KAL_OPENSPEC_NPX_PACKAGE:-@fission-ai/openspec@2.4.1}"
 
 main() {
   if [[ -n "${KAL_OPENSPEC_BIN:-}" ]]; then
