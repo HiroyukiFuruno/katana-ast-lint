@@ -28,5 +28,9 @@ contract-checks:
     bash scripts/release/test-cleanup-after-release.sh
 
 # Local quality gate
-check: fmt-check lint ast-lint test openspec-check
+check: length-check fmt-check lint ast-lint test openspec-check
     @echo "All checks passed"
+
+length-check:
+    python3 scripts/hooks/file_length.py --worktree
+    python3 scripts/hooks/test_file_length.py

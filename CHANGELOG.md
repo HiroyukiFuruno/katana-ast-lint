@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.0
+
+- Breaking change for Rust callers using the parser and rule APIs directly. Use syn 3 for file and attribute types passed to or returned by these APIs. The CLI interface is unchanged.
+- Update direct and transitive dependencies, including syn 3.0.10. Update OpenSpec to 2.4.1 and refresh pinned CI actions.
+- Isolate package verification builds and restore the previous archive and checksum if handoff fails. Report cleanup failures.
+
 ## v0.5.5
 
 - Resolve workspace lint inputs from the workspace root so running from a member package reports the same violations, including file-length and function-length.

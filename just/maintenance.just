@@ -1,6 +1,6 @@
 # Sweep old build artifacts locally (older than 7 days)
 sweep:
-    @{{CARGO}} sweep --time 7 || true
+    @{{CARGO}} sweep --time 7 || { rc=$?; echo "cargo sweep failed (exit $rc)" >&2; exit "$rc"; }
 
 # Remove build artifacts
 clean: sweep
